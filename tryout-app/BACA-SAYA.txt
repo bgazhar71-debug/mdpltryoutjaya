@@ -1,0 +1,51 @@
+TRYOUT TES SELEKSI v3 - tanpa install paket apa pun
+
+Yang dibutuhkan hanya Node.js (versi 16 ke atas, nodejs.org). Tidak perlu npm install.
+
+CARA JALAN
+1. Ekstrak ZIP.  2. Windows: klik dua kali mulai.bat | Mac/Linux: ./mulai.sh
+3. Buka http://localhost:3000
+Jika memakai data lama (data.json dari versi sebelumnya), salin data.json dan folder uploads ke folder ini
+sebelum dijalankan. Data lama otomatis dimigrasi.
+
+HALAMAN
+  /  Beranda   /masuk  Login peserta   /daftar  Daftar   /admin  Login admin (terpisah)   /dashboard  Dashboard peserta
+
+ALUR TRY OUT (satu sesi, langsung 3 aspek)
+  Kecerdasan 90 menit -> istirahat 1 menit -> Kepribadian 45 menit -> istirahat 1 menit ->
+  Kecermatan 10 menit (10 kategori x 1 menit, jeda 5 detik lalu pindah otomatis).
+  Setelah selesai, nilai akhir langsung muncul sebagai angka (bukan persen).
+  Nilai akhir = Kecerdasan 20% + Kepribadian 50% + Kecermatan 30%, dibulatkan.
+  Di bawah 61 = TMS. 61 ke atas = MS. (Batas bisa diubah: Admin > Aturan ujian.)
+  Aspek yang tidak sempat dikerjakan bernilai 0.
+
+PENGUNCIAN UJIAN
+  - Layar penuh, klik kanan/salin/tombol kembali diblokir, tutup tab diberi peringatan.
+  - Jika peserta pindah tab/aplikasi, keluar layar penuh, atau koneksi putus > 45 detik,
+    ujian otomatis SELESAI dan dinilai dari nomor yang sudah dikerjakan.
+  - Batasan: halaman web hanya bisa MENDETEKSI keluar, bukan mencegah fisik (mis. Alt+Tab).
+    iPhone/iPad tidak punya layar penuh, tetapi pindah aplikasi tetap terdeteksi.
+  - Mode ketat bisa dimatikan di Admin > Aturan ujian (untuk uji coba).
+
+UNGGAH SOAL (Admin > Soal) - PDF TIDAK DIDUKUNG
+  Format 1: CSV (UTF-8) dengan kolom: soal, A, B, C, D, E, kunci. Kolom nomor boleh ada.
+  Format 2: teks biasa, kunci ditandai * di depan pilihan, atau baris "Kunci: C":
+      1. Hitung 25% dari 480?
+      A. 100
+      B. 110
+      *C. 120
+  Excel: Simpan Sebagai > CSV UTF-8.
+  Tombol "Periksa file" menampilkan hasil baca; soal bermasalah ditandai dengan nomornya,
+  tidak ada yang dibuang diam-diam, dan simpan ditolak bila ada kesalahan.
+  Editor soal: tambah/ubah satu soal dengan FOTO pada soal dan pada tiap pilihan.
+  Reset: "Kosongkan semua soal" lalu unggah dari nomor 1, atau pakai mode "Ganti semua soal".
+  (Bila sudah ada peserta yang mengerjakan, hasilnya ikut terhapus setelah konfirmasi.)
+
+KECERMATAN GAMBAR: 10 kategori. Admin > Kecermatan: unggah 5 gambar per kategori;
+  kategori kosong memakai gambar bawaan.
+
+ADMIN: Ringkasan, Berita, Menu beranda, Sosial media, Kontak, Soal, Aturan ujian, Hasil, Admin lain.
+Akun admin: pajarpriandana100@gmail.com (kata sandi sesuai yang Anda berikan).
+Kontak: Untonoaldy48@gmail.com | WhatsApp 6281246165050
+
+DATA tersimpan di data.json dan folder uploads/ - cadangkan keduanya. Pakai HTTPS bila online.
