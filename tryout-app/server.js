@@ -1,6 +1,6 @@
 // Server tanpa dependensi: cukup Node.js (v16 ke atas). Jalankan: node server.js
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const PORT = process.env.PORT || 3000, F = process.env.DB || path.join(__dirname, 'data.json');
+const PORT = process.env.PORT || 3000, IS_VERCEL = !!process.env.VERCEL, F = process.env.DB || (IS_VERCEL ? path.join('/tmp', 'data.json') : path.join(__dirname, 'data.json'));
 
 // ===== PENGATURAN TES (ubah di sini bila perlu) =====
 // Try out berjalan berurutan: Kecerdasan -> istirahat -> Kepribadian -> istirahat -> Kecermatan Gambar.
@@ -34,7 +34,7 @@ if (!db.users.some(u => u.u === ADMIN_USER)) {
   db.users.push({ u: ADMIN_USER, name: 'Admin', role: 'admin', h: hash(ADMIN_PASS) });
   console.log('Akun admin dibuat: ' + ADMIN_USER);
 }
-const UP = path.join(__dirname, 'uploads'), IMG = path.join(UP, 'img'); fs.mkdirSync(IMG, { recursive: true });
+const UP = IS_VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, 'uploads'), IMG = path.join(UP, 'img'); fs.mkdirSync(IMG, { recursive: true });
 save();
 
 // Gambar bawaan kecermatan (digambar di sisi klien lewat id). Admin bisa menggantinya per kategori dengan gambar unggahan.
@@ -152,7 +152,7 @@ const routes = [], R = (m, p, h) => routes.push([m, new RegExp('^' + p.replace(/
 const fails = {};
 R('GET', '/api/info', () => ({ needKode: !!process.env.KODE }));
 R('POST', '/api/login', (req, p, b) => {
-  const portal = b.as === 'admin' ? 'admin' : 'peserta', k = req.socket.remoteAddress + '|' + uname(b.u), f = fails[k] || { n: 0, t: 0 };
+  const portal = b.as === 'admin' ? 'admin' : 'peserta', ip = req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'ip', k = ip + '|' + uname(b.u), f = fails[k] || { n: 0, t: 0 };
   if (f.n >= 5 && Date.now() - f.t < 6e5) throw new E(429, 'Terlalu banyak percobaan. Coba lagi 10 menit lagi.');
   const x = db.users.find(y => y.u === uname(b.u));
   if (!x || x.role !== portal || !check(String(b.p || ''), x.h)) { fails[k] = { n: f.n + 1, t: Date.now() }; throw new E(401, 'Nama pengguna atau kata sandi salah.'); }
@@ -535,7 +535,7 @@ db.users.filter(u => u.role === 'peserta').forEach(u => {
 db.runs.forEach(r => { if (!r.done) r.ping = Date.now(); });
 save();
 
-http.createServer((req, res) => {
+const handler = (req, res) => {
   const url = req.url.split('?')[0];
   const fm = url.match(/^\/api\/materi\/([a-f0-9]+)\/file$/);
   if (fm && req.method === 'GET') {
@@ -554,11 +554,12 @@ http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': T[im[2]], 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }); res.end(d);
     });
   }
-  const ST = { '/static/app.css': ['app.css', 'text/css; charset=utf-8'], '/static/app.js': ['app.js', 'application/javascript; charset=utf-8'] };
-  if (ST[url]) {
-    return fs.readFile(path.join(__dirname, 'public', ST[url][0]), (e, d) => {
+  const ST = { '/static/app.css': ['app.css', 'text/css; charset=utf-8'], '/static/app.js': ['app.js', 'application/javascript; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', 'application/javascript; charset=utf-8'] };
+  const st = ST[url] || (url.endsWith('/app.css') ? ST['/app.css'] : url.endsWith('/app.js') ? ST['/app.js'] : null);
+  if (st) {
+    return fs.readFile(path.join(__dirname, 'public', st[0]), (e, d) => {
       if (e) { res.writeHead(404); return res.end('Tidak ditemukan'); }
-      res.writeHead(200, { 'Content-Type': ST[url][1], 'Cache-Control': 'no-store' }); res.end(d);
+      res.writeHead(200, { 'Content-Type': st[1], 'Cache-Control': 'no-store' }); res.end(d);
     });
   }
   if (!url.startsWith('/api/')) {
@@ -567,15 +568,24 @@ http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(d);
     });
   }
-  let body = ''; req.on('data', d => { body += d; if (body.length > 15e6) req.destroy(); });
-  req.on('end', () => {
+  const handleApi = (rawBody, parsedBody) => {
     const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); };
     try {
       if (url.startsWith('/api/')) settleAll();
       const r = routes.find(x => x[0] === req.method && x[1].test(url));
       if (!r) throw new E(404, 'Tidak ditemukan.');
-      let b = {}; try { b = body ? JSON.parse(body) : {}; } catch { throw new E(400, 'Data tidak valid.'); }
+      let b = {};
+      if (parsedBody !== undefined) b = parsedBody && typeof parsedBody === 'object' ? parsedBody : {};
+      else { try { b = rawBody ? JSON.parse(rawBody) : {}; } catch { throw new E(400, 'Data tidak valid.'); } }
       send(200, r[2](req, url.match(r[1]).slice(1).map(decodeURIComponent), b) || { ok: 1 });
     } catch (e) { send(e.c || 500, { e: e.c ? e.message : 'Terjadi kesalahan server.' }); if (!e.c) console.error(e); }
-  });
-}).listen(PORT, () => console.log('Berjalan di http://localhost:' + PORT));
+  };
+  if (req.body !== undefined) return handleApi(null, req.body);
+  let body = ''; req.on('data', d => { body += d; if (body.length > 15e6) req.destroy(); });
+  req.on('end', () => handleApi(body));
+};
+
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, () => console.log('Berjalan di http://localhost:' + PORT));
+}
+module.exports = handler;
