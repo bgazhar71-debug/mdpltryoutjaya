@@ -550,7 +550,8 @@ db.runs.forEach(r => { if (!r.done) r.ping = Date.now(); });
 save();
 
 const handler = (req, res) => {
-  const url = new URL(req.url, 'http://localhost').pathname;
+  const uObj = new URL(req.url, 'http://localhost');
+  const url = (req.query && req.query.__path) || uObj.searchParams.get('__path') || uObj.pathname;
   const fm = url.match(/^\/api\/materi\/([a-f0-9]+)\/file$/);
   if (fm && req.method === 'GET') {
     const m = db.materi.find(x => x.id === fm[1] && x.file);
