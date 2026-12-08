@@ -134,17 +134,31 @@ const parseSoal = text => {
 };
 const UOK = /^[\w.@+-]{3,60}$/, UMSG = 'Nama pengguna atau email 3-60 karakter (huruf, angka, titik, @, strip, garis bawah) dan kata sandi minimal 4 karakter.';
 const uname = v => String(v || '').trim().toLowerCase();
+const SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update(ADMIN_USER + ':' + ADMIN_PASS).digest('hex');
+const signTok = p => {
+  const b = Buffer.from(JSON.stringify(p)).toString('base64url');
+  return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url');
+};
+const verifyTok = t => {
+  const [b, s] = String(t || '').split('.');
+  if (!b || !s) return null;
+  const e = crypto.createHmac('sha256', SECRET).update(b).digest('base64url');
+  if (s.length !== e.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(e))) return null;
+  try { return JSON.parse(Buffer.from(b, 'base64url').toString('utf8')); } catch { return null; }
+};
 const who = (req, role) => {
-  const s = db.sessions[(req.headers.authorization || '').slice(7)];
+  const raw = (req.headers.authorization || '').slice(7);
+  const s = db.sessions[raw] || verifyTok(raw);
   if (!s || s.exp < Date.now()) throw new E(401, 'Sesi habis. Masuk lagi.');
-  const u = db.users.find(x => x.u === s.u);
+  const u = db.users.find(x => x.u === s.u) || (s.role ? { u: s.u, name: s.name || s.u, role: s.role } : null);
   if (!u || (role && u.role !== role)) throw new E(403, 'Tidak diizinkan.');
   return u;
 };
 const session = u => {
   for (const k in db.sessions) if (db.sessions[k].exp < Date.now()) delete db.sessions[k];
-  const t = crypto.randomBytes(24).toString('hex');
-  db.sessions[t] = { u: u.u, exp: Date.now() + 12 * 36e5 }; save();
+  const p = { u: u.u, name: u.name, role: u.role, exp: Date.now() + 12 * 36e5 };
+  const t = signTok(p);
+  db.sessions[t] = p; save();
   return { token: t, role: u.role, name: u.name };
 };
 
