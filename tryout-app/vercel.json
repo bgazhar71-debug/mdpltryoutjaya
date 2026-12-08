@@ -1,17 +1,8 @@
 {
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "public/**"
-    }
-  },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index?__path=/api/$1"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/api/index?__path=/$1"
+      "source": "/((?!api/|.*\\.(?:css|js)$).*)",
+      "destination": "/index.html"
     }
   ]
 }
